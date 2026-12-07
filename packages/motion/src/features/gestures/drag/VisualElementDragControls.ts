@@ -2,7 +2,7 @@ import { addDomEvent, addValueToWillChange, animateMotionValue, calcLength, conv
 import type { AnimationGeneratorType, IProjectionNode, LayoutUpdateData, Transition, VisualElement } from 'motion-dom'
 import { addPointerEvent } from '@/events'
 import type { ResolvedConstraints } from '@/features/gestures/drag/types'
-import { applyConstraints, calcOrigin, calcRelativeConstraints, calcViewportConstraints, defaultElastic, rebaseAxisConstraints, resolveDragElastic } from '@/features/gestures/drag/utils/constraints'
+import { applyConstraints, calcOrigin, calcRelativeAxisConstraints, calcViewportConstraints, defaultElastic, resolveDragElastic } from '@/features/gestures/drag/utils/constraints'
 import type { PanInfo } from '@/features/gestures/pan/PanSession'
 import { PanSession } from '@/features/gestures/pan/PanSession'
 import type { Options } from '@/types'
@@ -10,7 +10,7 @@ import { getContextWindow } from '@/utils'
 import { invariant } from 'hey-listen'
 import type { MotionState } from '@/state'
 import type { MotionProps } from '@/components'
-import type { Axis, BoundingBox, Point } from 'motion-utils'
+import type { Axis, Point } from 'motion-utils'
 
 export const elementDragControls = new WeakMap<
   VisualElement,
@@ -83,8 +83,6 @@ export class VisualElementDragControls {
    * relative to those constraints without a layout measurement.
    */
   private scroll?: string
-
-  private hasMutatedConstraints = false
 
   /**
    * The per-axis resolved elastic values.
@@ -360,14 +358,6 @@ export class VisualElementDragControls {
   private resolveConstraints() {
     const { dragConstraints, dragElastic } = this.getProps()
 
-    const layout
-            = this.visualElement.projection
-            && !this.visualElement.projection.layout
-              ? this.visualElement.projection.measure(false)
-              : this.visualElement.projection?.layout
-
-    const prevConstraints = this.constraints
-
     if (dragConstraints && isHTMLElement(dragConstraints)) {
       /**
        * Ref constraints are measured with the layout. Scrolling a
@@ -385,45 +375,22 @@ export class VisualElementDragControls {
         this.constraints = this.resolveRefConstraints()
       }
     }
+    else if (dragConstraints && typeof dragConstraints === 'object') {
+      /**
+       * Relative constraints are already in the space of the x/y
+       * motion values.
+       */
+      const { top, left, bottom, right } = dragConstraints
+      this.constraints = {
+        x: calcRelativeAxisConstraints(left, right),
+        y: calcRelativeAxisConstraints(top, bottom),
+      }
+    }
     else {
-      if (dragConstraints && layout) {
-        this.constraints = calcRelativeConstraints(
-          layout.layoutBox,
-          dragConstraints as Partial<BoundingBox>,
-        )
-      }
-      else {
-        this.constraints = false
-      }
+      this.constraints = false
     }
 
     this.elastic = resolveDragElastic(dragElastic)
-
-    /**
-     * If we're outputting to external MotionValues, we want to rebase the measured constraints
-     * from viewport-relative to component-relative. This only applies to relative (non-element)
-     * constraints, as element-based constraints from calcViewportConstraints are already in the
-     * correct coordinate space for the motion value transform offset.
-     */
-    if (
-      prevConstraints !== this.constraints
-      && !isHTMLElement(dragConstraints)
-      && layout
-      && this.constraints
-      && !this.hasMutatedConstraints
-    ) {
-      eachAxis((axis) => {
-        if (
-          this.constraints !== false
-          && this.getAxisMotionValue(axis)
-        ) {
-          this.constraints[axis] = rebaseAxisConstraints(
-            layout.layoutBox[axis],
-            this.constraints[axis],
-          )
-        }
-      })
-    }
   }
 
   private resolveRefConstraints() {
@@ -478,8 +445,6 @@ export class VisualElementDragControls {
       const userConstraints = onMeasureDragConstraints(
         convertBoxToBoundingBox(measuredConstraints),
       )
-
-      this.hasMutatedConstraints = !!userConstraints
 
       if (userConstraints) {
         measuredConstraints = convertBoundingBoxToBox(userConstraints)

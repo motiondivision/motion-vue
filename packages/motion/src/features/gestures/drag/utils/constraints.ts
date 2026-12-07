@@ -1,7 +1,6 @@
-import type { ResolvedConstraints } from '@/features/gestures/drag/types'
 import type { DragElastic } from 'motion-dom'
 import { calcLength, mixNumber } from 'motion-dom'
-import type { Axis, BoundingBox, Box } from 'motion-utils'
+import type { Axis, Box } from 'motion-utils'
 import { clamp, progress } from 'motion-utils'
 
 /**
@@ -33,36 +32,21 @@ export function applyConstraints(
 export const defaultElastic = 0.35
 
 /**
- * Calculate constraints in terms of the viewport when
- * defined relatively to the measured bounding box.
- */
-export function calcRelativeConstraints(
-  layoutBox: Box,
-  { top, left, bottom, right }: Partial<BoundingBox>,
-): ResolvedConstraints {
-  return {
-    x: calcRelativeAxisConstraints(layoutBox.x, left, right),
-    y: calcRelativeAxisConstraints(layoutBox.y, top, bottom),
-  }
-}
-
-/**
- * Calculate constraints in terms of the viewport when defined relatively to the
- * measured axis. This is measured from the nearest edge, so a max constraint of 200
- * on an axis with a max value of 300 would return a constraint of 500 - axis length
+ * The constraints of an axis when they're defined relative to where the
+ * element is laid out, which is the space its x and y values are in. An
+ * edge that isn't defined is left out, as inertia takes one it isn't
+ * given from `dragTransition`.
  */
 export function calcRelativeAxisConstraints(
-  axis: Axis,
   min?: number,
   max?: number,
 ): Partial<Axis> {
-  return {
-    min: min !== undefined ? axis.min + min : undefined,
-    max:
-          max !== undefined
-            ? axis.max + max - (axis.max - axis.min)
-            : undefined,
-  }
+  const constraints: Partial<Axis> = {}
+  if (min !== undefined)
+    constraints.min = min
+  if (max !== undefined)
+    constraints.max = max
+  return constraints
 }
 
 /**
@@ -102,26 +86,6 @@ export function resolvePointElastic(
   return typeof dragElastic === 'number'
     ? dragElastic
     : dragElastic[label as keyof typeof dragElastic] || 0
-}
-
-/**
- * Rebase the calculated viewport constraints relative to the layout.min point.
- */
-export function rebaseAxisConstraints(
-  layout: Axis,
-  constraints: Partial<Axis>,
-): Partial<Axis> {
-  const relativeConstraints: Partial<Axis> = {}
-
-  if (constraints.min !== undefined) {
-    relativeConstraints.min = constraints.min - layout.min
-  }
-
-  if (constraints.max !== undefined) {
-    relativeConstraints.max = constraints.max - layout.min
-  }
-
-  return relativeConstraints
 }
 
 /**

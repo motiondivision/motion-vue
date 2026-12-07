@@ -1,5 +1,5 @@
 import { motionValue } from 'framer-motion/dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { m } from '../../motion/m'
 import { render } from '@testing-library/vue'
 import { defineComponent } from 'vue'
@@ -132,6 +132,29 @@ describe('lazy feature loading with m component', () => {
     })
 
     return expect(promise).resolves.toBe(20)
+  })
+
+  it('doesn\'t leave a rejected async features load unhandled', async () => {
+    const onUnhandled = vi.fn()
+    process.on('unhandledRejection', onUnhandled)
+
+    const Component = defineComponent({
+      setup() {
+        return () => (
+          <LazyMotion features={() => Promise.reject(new Error('Failed to load'))}>
+            <m.div>Hello</m.div>
+          </LazyMotion>
+        )
+      },
+    })
+
+    const wrapper = render(Component)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    process.off('unhandledRejection', onUnhandled)
+
+    expect(onUnhandled).not.toHaveBeenCalled()
+    expect(wrapper.getByText('Hello')).toBeTruthy()
+    wrapper.unmount()
   })
 
   it('animates after async loading', async () => {

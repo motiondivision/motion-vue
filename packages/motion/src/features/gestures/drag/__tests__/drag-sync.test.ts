@@ -6,6 +6,7 @@ import { defineComponent, h, nextTick, ref, vShow, withDirectives } from 'vue'
 import { AnimatePresence, Motion } from '@/components'
 import { useDragControls } from '@/features/gestures/drag/use-drag-controls'
 import { rootProjectionNode } from 'motion-dom'
+import type { BoundingBox } from 'motion-utils'
 import { mountedStates } from '@/state/motion-state'
 import { nextFrames, pointerDown, pointerMove, pointerUp } from '@/features/gestures/__tests__/utils'
 
@@ -522,6 +523,53 @@ describe('drag: element constraints resolution', () => {
     await nextFrames(3)
 
     expect(box.style.transform).toContain('40px')
+  })
+
+  it('keeps relative constraints relative after onMeasureDragConstraints has returned constraints', async () => {
+    rects.set('container', { left: 0, top: 0, width: 200, height: 200 })
+    rects.set('box', { left: 10, top: 10, width: 50, height: 50 })
+    const onMeasure = vi.fn((constraints: BoundingBox) => constraints)
+
+    const wrapper = render(defineComponent({
+      props: { relative: { type: Boolean, default: false } },
+      setup: (props) => {
+        const container = ref<HTMLElement>()
+        return () => h('div', { 'ref': container, 'data-testid': 'container' }, [
+          h(Motion, {
+            'drag': 'x',
+            'dragConstraints': props.relative ? { left: -50, right: 50 } : container.value,
+            'dragElastic': 0,
+            'dragMomentum': false,
+            'onMeasureDragConstraints': onMeasure,
+            'data-testid': 'box',
+          }),
+        ])
+      },
+    }))
+    await nextTick()
+    const box = wrapper.getByTestId('box')
+
+    pointerDown(box, 0, 0)
+    pointerMove(20, 0)
+    await nextFrames(2)
+    pointerUp(20, 0)
+    await nextFrames(2)
+    expect(onMeasure).toHaveBeenCalled()
+    expect(box.style.transform).toContain('20px')
+
+    await wrapper.rerender({ relative: true })
+
+    pointerDown(box, 0, 0)
+    pointerMove(10, 0)
+    await nextFrames(2)
+    pointerUp(10, 0)
+    await nextFrames(2)
+    expect(box.style.transform).toContain('30px')
+
+    pointerDown(box, 0, 0)
+    pointerMove(100, 0)
+    await nextFrames(2)
+    expect(box.style.transform).toContain('50px')
   })
 
   it('leaves an untouched element at its origin when constraints resize', async () => {
