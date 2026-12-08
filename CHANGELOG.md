@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.0] - 2026-12-08
+
+### Changed
+
+-   `SVG`: animated values are written to `style` instead of SVG attributes, and `pathLength`/`pathOffset` defaults match CSS.
+
+### Fixed
+
+-   `drag`: relative `dragConstraints` resolve correctly after `onMeasureDragConstraints`.
+-   `LazyMotion`: a rejected async `features` load no longer triggers an unhandled rejection.
+-   `animate`: numeric strings in exponent notation parse correctly.
+
+### Performance
+
+-   `useInView` and `useScroll` share observers and stop polling with no subscribers.
+-   Transform animations with different durations compose into fewer WAAPI animations.
+
+### Dependencies
+
+-   Update `framer-motion` and `motion-dom` to `~15.0.2`, and `motion-utils` to `~15.0.0`.
+
 ## [2.13.0] - 2026-11-18
 
 ### Added
