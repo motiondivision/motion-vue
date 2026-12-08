@@ -1,5 +1,6 @@
 import { lazyMotionContextProvider } from '@/components/lazy-motion/context'
 import type { FeatureBundle } from '@/features/dom-animation'
+import { noop } from 'motion-utils'
 import type { PropType } from 'vue'
 import { defineComponent, ref } from 'vue'
 
@@ -30,13 +31,13 @@ export const LazyMotion = defineComponent({
       // Async load - function that returns promise
       props.features().then((mod) => {
         features.value = mod
-      })
+      }, noop)
     }
     else if (props.features instanceof Promise) {
       // Async load - direct promise
       props.features.then((mod) => {
         features.value = mod
-      })
+      }, noop)
     }
 
     lazyMotionContextProvider({

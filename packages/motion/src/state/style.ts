@@ -46,7 +46,18 @@ export function createSVGStyles(
   styleProp?: Record<string, any>,
 ): { attrs: Record<string, any>, style: Record<string, any> } {
   const state = createSVGRenderState()
-  buildSVGAttrs(state, latestValues, isSVGTag(tag), undefined, styleProp)
+  const values = { ...latestValues }
+  /**
+   * svgEffect's path dash leaves a gap of `1 - pathLength` and writes no
+   * stroke-dashoffset without a pathOffset. buildSVGAttrs still defaults
+   * to a gap of 1 and offset 0, so match the effect here.
+   */
+  if (values.pathLength !== undefined && values.pathSpacing === undefined)
+    values.pathSpacing = 1 - Number(values.pathLength)
+  const hasPathOffset = values.pathOffset !== undefined
+  buildSVGAttrs(state, values, isSVGTag(tag), undefined, styleProp)
+  if (!hasPathOffset)
+    delete state.attrs.strokeDashoffset
   // Convert camelCase attr keys to dash-case for SVG (matching renderSVG behavior)
   const attrs: Record<string, any> = {}
   for (const key in state.attrs) {

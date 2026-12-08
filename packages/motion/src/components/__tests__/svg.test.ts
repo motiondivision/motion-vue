@@ -31,11 +31,10 @@ describe('row-value', () => {
     stroke.set('blue')
     await delay(100)
     expect(path.style.opacity).toBe('1')
-    expect(path.style.stroke).toBeFalsy()
-    expect(path.getAttribute('stroke')).toBe('blue')
+    expect(path.style.stroke).toBe('blue')
     expect(path.getAttribute('opacity')).toBeFalsy()
   })
-  it('should update stroke-width through attributes instead of style', async () => {
+  it('should update stroke-width through style', async () => {
     const strokeWidth = motionValue(2)
     const wrapper = render(Motion, {
       props: {
@@ -54,7 +53,22 @@ describe('row-value', () => {
     expect(path.getAttribute('stroke-width')).toBe('2')
     strokeWidth.set(4)
     await delay(100)
-    expect(path.style.strokeWidth).toBeFalsy()
-    expect(path.getAttribute('stroke-width')).toBe('4')
+    expect(path.style.strokeWidth).toBe('4')
+  })
+  it('renders the path dash defaults svgEffect uses', async () => {
+    const wrapper = render(Motion, {
+      props: {
+        as: 'circle',
+        style: { pathLength: 0.5 },
+      },
+      attrs: {
+        'data-testid': 'circle',
+      },
+    })
+    await nextTick()
+    const circle = wrapper.getByTestId('circle')
+    expect(circle.getAttribute('pathLength')).toBe('1')
+    expect(circle.getAttribute('stroke-dasharray')).toBe('0.5 0.5')
+    expect(circle.getAttribute('stroke-dashoffset')).toBeFalsy()
   })
 })
