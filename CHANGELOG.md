@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.1] - 2026-12-14
+
+### Fixed
+
+-   `stagger`: children entering in a later batch no longer inherit a stale entering set, keeping `delayChildren` delays correct.
+-   `Motion` state unmounts for elements leaving through Vue's `<Transition>` or `<TransitionGroup>`.
+-   `types`: motion components accept Vue's native `onDrag` and `style` attribute types.
+
 ## [2.14.0] - 2026-12-08
 
 ### Changed
