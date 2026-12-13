@@ -142,19 +142,19 @@ export function useMotionState(
   })
   onMounted(mountState)
 
-  // Shared by unmount and KeepAlive deactivation: an element still connected
-  // here is being held in the DOM by an AnimatePresence exit — its session's
-  // finalize owns the state unmount. Deactivation moves the DOM into a
-  // detached storage container (never connected), so the same guard applies.
-  function unmountIfDetached() {
+  // A connected element leaving under an AnimatePresence exit is owned by
+  // that exit's session, whose finalize unmounts the state. Vue's own
+  // <Transition>/<TransitionGroup> also keep the leaving element connected,
+  // but no session will unmount it, so those states unmount now.
+  function unmountUnlessExiting() {
     const el = getMotionElement(instance?.$el)
-    if (!el?.isConnected) {
-      state.unmount()
-    }
+    if (el?.isConnected && state.isExiting)
+      return
+    state.unmount()
   }
 
-  onUnmounted(unmountIfDetached)
-  onDeactivated(unmountIfDetached)
+  onUnmounted(unmountUnlessExiting)
+  onDeactivated(unmountUnlessExiting)
 
   onActivated(() => {
     if (!state.isMounted())

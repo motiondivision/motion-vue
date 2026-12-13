@@ -150,6 +150,7 @@ export class MotionState {
     this.features.get('layout')?.refreshRootScroll()
     this.visualElement?.mount(element)
     this.updateFeatures()
+    this.parent?.scheduleEnteringChildrenClear()
   }
 
   // Called before unmounting, lets features capture pre-removal state
@@ -229,7 +230,25 @@ export class MotionState {
     // unmounted children (#208: stagger sort crashes on them in Firefox).
     if (this.isMounted()) {
       this.visualElement.mount(this.element!)
+      this.parent?.scheduleEnteringChildrenClear()
     }
+  }
+
+  /**
+   * `enteringChildren` describes this flush's entering batch, so the parent
+   * wipes its own set once that flush commits. The microtask runs after every
+   * child in the batch has mounted and read its stagger index. Each entering
+   * child queues one; repeated clears of the same set are harmless.
+   *
+   * The parent schedules it instead of clearing from `mount()`/`update()`: a
+   * descendant can mount without the parent re-rendering (`onUpdated` never
+   * runs for that round), which would leave the set stale.
+   */
+  private scheduleEnteringChildrenClear() {
+    queueMicrotask(() => {
+      if (this.visualElement)
+        this.visualElement.enteringChildren = undefined
+    })
   }
 
   getSnapshot(isPresent: boolean) {
