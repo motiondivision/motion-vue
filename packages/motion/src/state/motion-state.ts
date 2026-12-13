@@ -43,9 +43,6 @@ export class MotionState {
   // Track child components for proper lifecycle ordering
   private children?: Set<MotionState> = new Set()
 
-  // One post-flush clear is shared by every child entering in the same flush.
-  private enteringChildrenClearQueued = false
-
   // Initial style values, serves as fallback before visualElement exists
   public latestValues: DOMKeyframesDefinition
 
@@ -240,19 +237,15 @@ export class MotionState {
   /**
    * `enteringChildren` describes this flush's entering batch, so the parent
    * wipes its own set once that flush commits. The microtask runs after every
-   * child in the batch has mounted and read its stagger index; scheduled once
-   * per parent per flush, not once per child.
+   * child in the batch has mounted and read its stagger index. Each entering
+   * child queues one; repeated clears of the same set are harmless.
    *
    * The parent schedules it instead of clearing from `mount()`/`update()`: a
    * descendant can mount without the parent re-rendering (`onUpdated` never
    * runs for that round), which would leave the set stale.
    */
   private scheduleEnteringChildrenClear() {
-    if (this.enteringChildrenClearQueued)
-      return
-    this.enteringChildrenClearQueued = true
     queueMicrotask(() => {
-      this.enteringChildrenClearQueued = false
       if (this.visualElement)
         this.visualElement.enteringChildren = undefined
     })
