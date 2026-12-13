@@ -7,5 +7,5 @@
     "skipLibCheck": true,
     "strict": true
   },
-  "include": ["src/components/__tests__/fx.test-d.ts"]
+  "include": ["src/components/__tests__/fx.test-d.ts", "src/components/__tests__/dom.test-d.ts"]
 }
