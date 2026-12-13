@@ -109,5 +109,8 @@
     "hey-listen": "^1.0.8",
     "motion-dom": "~15.0.2",
     "motion-utils": "~15.0.0"
+  },
+  "devDependencies": {
+    "@vue/runtime-dom": "3.5.30"
   }
 }
