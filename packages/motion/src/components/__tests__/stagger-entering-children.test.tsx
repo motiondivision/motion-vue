@@ -118,6 +118,50 @@ describe('stagger of children entering after mount (#323)', () => {
     expect(delayAfterAdd).toBeLessThan(80)
   })
 
+  it('a descendant toggled by its own component leaves no stale siblings', async () => {
+    const { firstUpdates, record } = createFirstUpdateRecorder()
+    const added: number[] = []
+
+    // Neither child is rendered by the motion parent, so the parent's own
+    // onUpdated never runs for either round.
+    const Inner = defineComponent({
+      setup() {
+        const showFirst = ref(false)
+        const showSecond = ref(false)
+        onMounted(async () => {
+          await delay(400)
+          showFirst.value = true
+          await delay(300)
+          added[1] = performance.now()
+          showSecond.value = true
+        })
+        return () => (
+          <>
+            {showFirst.value ? <Motion variants={childVariants} onUpdate={record(0)} /> : null}
+            {showSecond.value ? <Motion variants={childVariants} onUpdate={record(1)} /> : null}
+          </>
+        )
+      },
+    })
+
+    const App = defineComponent({
+      setup() {
+        return () => (
+          <Motion variants={parentVariants} initial="hidden" animate="visible">
+            <Inner />
+          </Motion>
+        )
+      },
+    })
+
+    mount(App)
+    await delay(1200)
+
+    const delayAfterAdd = Math.round(firstUpdates[1] - added[1])
+    // Expected 0. A stale first child would make this 1 * 100ms.
+    expect(delayAfterAdd).toBeLessThan(80)
+  })
+
   it('a plain Vue Transition batch leaves no stale children behind', async () => {
     const { firstUpdates, record } = createFirstUpdateRecorder()
     const round = ref(0)

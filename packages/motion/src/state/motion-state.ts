@@ -43,6 +43,9 @@ export class MotionState {
   // Track child components for proper lifecycle ordering
   private children?: Set<MotionState> = new Set()
 
+  // One post-flush clear is shared by every child entering in the same flush.
+  private enteringChildrenClearQueued = false
+
   // Initial style values, serves as fallback before visualElement exists
   public latestValues: DOMKeyframesDefinition
 
@@ -150,7 +153,7 @@ export class MotionState {
     this.features.get('layout')?.refreshRootScroll()
     this.visualElement?.mount(element)
     this.updateFeatures()
-    this.clearParentEnteringChildren()
+    this.parent?.scheduleEnteringChildrenClear()
   }
 
   // Called before unmounting, lets features capture pre-removal state
@@ -230,24 +233,29 @@ export class MotionState {
     // unmounted children (#208: stagger sort crashes on them in Firefox).
     if (this.isMounted()) {
       this.visualElement.mount(this.element!)
-      this.clearParentEnteringChildren()
+      this.parent?.scheduleEnteringChildrenClear()
     }
   }
 
   /**
-   * `enteringChildren` describes this flush's entering batch, so it is wiped
-   * once the flush commits. The microtask runs after every sibling in the same
-   * flush has mounted and read its index. Without this, a child mounting into
-   * an already mounted parent is staggered by every sibling the parent ever
-   * had (#323).
+   * `enteringChildren` describes this flush's entering batch, so the parent
+   * wipes its own set once that flush commits. The microtask runs after every
+   * child in the batch has mounted and read its stagger index; scheduled once
+   * per parent per flush, not once per child.
+   *
+   * The parent schedules it instead of clearing from `mount()`/`update()`: a
+   * descendant can mount without the parent re-rendering (`onUpdated` never
+   * runs for that round), which would leave the set stale.
    */
-  private clearParentEnteringChildren() {
-    const parent = this.visualElement?.parent
-    if (parent) {
-      queueMicrotask(() => {
-        parent.enteringChildren = undefined
-      })
-    }
+  private scheduleEnteringChildrenClear() {
+    if (this.enteringChildrenClearQueued)
+      return
+    this.enteringChildrenClearQueued = true
+    queueMicrotask(() => {
+      this.enteringChildrenClearQueued = false
+      if (this.visualElement)
+        this.visualElement.enteringChildren = undefined
+    })
   }
 
   getSnapshot(isPresent: boolean) {
