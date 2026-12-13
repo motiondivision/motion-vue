@@ -150,6 +150,7 @@ export class MotionState {
     this.features.get('layout')?.refreshRootScroll()
     this.visualElement?.mount(element)
     this.updateFeatures()
+    this.clearParentEnteringChildren()
   }
 
   // Called before unmounting, lets features capture pre-removal state
@@ -229,6 +230,23 @@ export class MotionState {
     // unmounted children (#208: stagger sort crashes on them in Firefox).
     if (this.isMounted()) {
       this.visualElement.mount(this.element!)
+      this.clearParentEnteringChildren()
+    }
+  }
+
+  /**
+   * `enteringChildren` describes this flush's entering batch, so it is wiped
+   * once the flush commits. The microtask runs after every sibling in the same
+   * flush has mounted and read its index. Without this, a child mounting into
+   * an already mounted parent is staggered by every sibling the parent ever
+   * had (#323).
+   */
+  private clearParentEnteringChildren() {
+    const parent = this.visualElement?.parent
+    if (parent) {
+      queueMicrotask(() => {
+        parent.enteringChildren = undefined
+      })
     }
   }
 
