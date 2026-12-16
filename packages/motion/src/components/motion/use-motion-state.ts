@@ -7,7 +7,7 @@ import { injectAnimatePresence } from '@/components/animate-presence/presence'
 import { createSVGStyles, createStyles } from '@/state/style'
 import type { MotionBundle } from '@/state/motion-state'
 import { isMotionValue, rootProjectionNode } from 'motion-dom'
-import { invariant, warning } from 'hey-listen'
+import { warning } from 'hey-listen'
 import { getCurrentInstance, onActivated, onBeforeUnmount, onBeforeUpdate, onDeactivated, onMounted, onUnmounted, onUpdated, ref, useAttrs, watch } from 'vue'
 import { MotionState } from '@/state'
 import { resolveMotionProps } from '@/utils/resolve-motion-props'
@@ -41,9 +41,12 @@ export function useMotionState(
   ) {
     const strictMessage
         = 'You have rendered a `motion` component within a `LazyMotion` component. This will break tree shaking. Import and render a `m` component instead.'
-    props.ignoreStrict
-      ? warning(false, strictMessage)
-      : invariant(false, strictMessage)
+    if (props.ignoreStrict) {
+      warning(false, strictMessage)
+    }
+    else {
+      throw new Error(`${strictMessage}. See https://motion.dev/troubleshooting/lazy-strict-mode`)
+    }
   }
 
   const attrs = useAttrs() as Record<string, any>

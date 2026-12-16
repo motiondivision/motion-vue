@@ -30,6 +30,6 @@ describe('lazy feature loading with motion component', () => {
       const wrapper = render(Component)
     })
 
-    return expect(promise).rejects.toThrowError()
+    return expect(promise).rejects.toThrowError(/You have rendered a `motion` component within a `LazyMotion` component.*https:\/\/motion\.dev\/troubleshooting\/lazy-strict-mode/)
   })
 })

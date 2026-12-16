@@ -1,7 +1,7 @@
 import type { MotionStateContext, Options } from '@/types'
 import { invariant } from 'hey-listen'
 import type { AnimationType, DOMKeyframesDefinition, VisualElement, VisualElementOptions } from 'motion-dom'
-import { isVariantLabel } from 'motion-dom'
+import { isVariantLabel, resolveMotionValue, scrapeHTMLMotionValuesFromProps, scrapeSVGMotionValuesFromProps } from 'motion-dom'
 import { isSVGElement, resolveInitialValues } from '@/state/utils'
 import type { Feature, FeatureKey, StateType } from '@/features'
 import type { ExitFeature } from '@/features/exit/exit'
@@ -46,6 +46,10 @@ export class MotionState {
   // Initial style values, serves as fallback before visualElement exists
   public latestValues: DOMKeyframesDefinition
 
+  // Values of MotionValues given as props at construction, so a visual
+  // element created later (lazy features) can tell which have changed since.
+  private motionValues: Record<string, any> = {}
+
   // Feature instances managed by key
   private features = new Map<FeatureKey, Feature>()
   // Feature constructors for this state only — set at construction,
@@ -63,6 +67,12 @@ export class MotionState {
 
     this.latestValues = resolveInitialValues(options, this.context)
     this.type = isSVGElement(this.options.as as any) ? 'svg' : 'html'
+    const scrapeMotionValues = this.type === 'svg'
+      ? scrapeSVGMotionValuesFromProps
+      : scrapeHTMLMotionValuesFromProps
+    const scrapedMotionValues = scrapeMotionValues(this.options as any, {})
+    for (const key in scrapedMotionValues)
+      this.motionValues[key] = resolveMotionValue(scrapedMotionValues[key])
     // Create the visual element and features eagerly when a renderer is
     // available — constructors run top-down, so parents exist before children
     this.setBundle(bundle)
@@ -221,6 +231,7 @@ export class MotionState {
           attrs: {},
         },
         latestValues: { ...this.latestValues } as any,
+        motionValues: this.motionValues,
       },
       reducedMotionConfig: this.options.motionConfig?.reducedMotion,
       skipAnimations: this.options.motionConfig?.skipAnimations,
@@ -230,6 +241,7 @@ export class MotionState {
     // unmounted children (#208: stagger sort crashes on them in Firefox).
     if (this.isMounted()) {
       this.visualElement.mount(this.element!)
+      this.visualElement.render()
       this.parent?.scheduleEnteringChildrenClear()
     }
   }
