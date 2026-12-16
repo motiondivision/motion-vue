@@ -95,6 +95,23 @@ export class PanSession {
   private dragSnapToOrigin: boolean | 'x' | 'y'
 
   /**
+   * The pointer that started the session. Touch and mouse can each be
+   * primary at once, so another pointer's moves and release are ignored.
+   *
+   * @internal
+   */
+  private pointerId?: number
+
+  /**
+   * Events without a pointerId (e.g. a MouseEvent passed to
+   * dragControls.start) can't be matched, so they count as the same.
+   */
+  private isOtherPointer = ({ pointerId }: PointerEvent) =>
+    this.pointerId != null
+    && pointerId != null
+    && pointerId !== this.pointerId
+
+  /**
    * The distance after which panning should start.
    *
    * @internal
@@ -135,6 +152,7 @@ export class PanSession {
     if (!isPrimaryPointer(event))
       return
 
+    this.pointerId = event.pointerId
     this.dragSnapToOrigin = dragSnapToOrigin
     this.handlers = handlers
     this.transformPagePoint = transformPagePoint
@@ -153,15 +171,27 @@ export class PanSession {
     onSessionStart
     && onSessionStart(event, getPanInfo(initialInfo, this.history))
 
+    // Start tracking scroll positions if element is provided
+    if (element) {
+      this.startScrollTracking(element)
+    }
+
+    // WebKit can scroll a selection into the dragged item's growing
+    // overflow. Cancel native mouse moves from the first one, leaving
+    // pointerdown focus and touch scrolling alone. The window is
+    // always tracked for drags, so a second entry means a scroller.
+    const preventSelection
+      = event.pointerType === 'mouse' && this.scrollPositions.size > 1
+
     // Listen in the capture phase so a descendant calling
     // stopPropagation() (e.g. in its own pointerup handler) can't
     // prevent the gesture from ending. See #2794.
-    const eventOptions = { passive: true, capture: true }
+    const eventOptions = { passive: !preventSelection, capture: true }
     this.removeListeners = pipe(
       addPointerEvent(
         this.contextWindow,
         'pointermove',
-        this.handlePointerMove,
+        (event, info) => this.handlePointerMove(event, info, preventSelection),
         eventOptions,
       ),
       addPointerEvent(
@@ -177,11 +207,6 @@ export class PanSession {
         eventOptions,
       ),
     )
-
-    // Start tracking scroll positions if element is provided
-    if (element) {
-      this.startScrollTracking(element)
-    }
   }
 
   /**
@@ -323,7 +348,16 @@ export class PanSession {
     onMove && onMove(this.lastMoveEvent, info)
   }
 
-  private handlePointerMove = (event: PointerEvent, info: EventInfo) => {
+  private handlePointerMove = (
+    event: PointerEvent,
+    info: EventInfo,
+    preventSelection?: boolean,
+  ) => {
+    if (this.isOtherPointer(event))
+      return
+    if (preventSelection)
+      event.preventDefault()
+
     /**
      * This event's pageX/pageY already include any window scroll that hasn't
      * fired its scroll event yet. Settle it now so that event doesn't add the
@@ -339,6 +373,9 @@ export class PanSession {
   }
 
   private handlePointerUp = (event: PointerEvent, info: EventInfo) => {
+    if (this.isOtherPointer(event))
+      return
+
     // Browsers flush a coalesced pointermove immediately before
     // pointerup, so the final move can still be waiting for a frame.
     this.hasPendingMove && this.updatePoint()
