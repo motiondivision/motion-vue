@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.15.0] - 2026-12-21
+
+### Changed
+
+-   `animate`: WAAPI animations are grouped where possible.
+
+### Fixed
+
+-   `animate`: unitless SVG values such as `cx` and `r` animate as `px` in Firefox.
+-   `animate`: timeline `playTo` stops markers at the target on overshoot.
+-   `drag`: only the pointer that started a drag can move or end it.
+-   `frame`: the animation loop keeps running after a callback throws.
+-   `layout`: a fixed body scroll lock preserves layout coordinates, and shared layout exits no longer throw.
+-   `LazyMotion`: motion values bound before async features load keep their value.
+-   `Reorder`: wrapped items keep their layout during reorder, and scroll-container drags no longer expand the list in WebKit.
+
+### Dependencies
+
+-   Update `framer-motion` and `motion-dom` to `~15.0.3`.
+
 ## [2.14.1] - 2026-12-14
 
 ### Fixed
