@@ -2,9 +2,10 @@ import { motionValue } from 'framer-motion/dom'
 import { describe, expect, it, vi } from 'vitest'
 import { m } from '../../motion/m'
 import { render } from '@testing-library/vue'
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { LazyMotion } from '@/components/lazy-motion'
 import { domAnimation, domMax } from '@/features'
+import type { FeatureBundle } from '@/features/dom-animation'
 
 describe('lazy feature loading with m component', () => {
   it('doesn\'t animate without loaded features', async () => {
@@ -181,5 +182,86 @@ describe('lazy feature loading with m component', () => {
     })
 
     return expect(promise).resolves.toBe(20)
+  })
+})
+
+describe('lazy feature loading with a bound motion value', () => {
+  function gate() {
+    let resolve!: (value: FeatureBundle) => void
+    const promise = new Promise<FeatureBundle>((done) => {
+      resolve = done
+    })
+    return { promise, resolve }
+  }
+
+  it('keeps a value changed before the features load', async () => {
+    const x = motionValue(0)
+    const features = gate()
+    const Component = defineComponent({
+      setup() {
+        return () => (
+          <LazyMotion features={() => features.promise}>
+            <m.div style={{ x }} data-testid="box" />
+          </LazyMotion>
+        )
+      },
+    })
+    const wrapper = render(Component)
+    await nextTick()
+
+    x.set(200)
+    features.resolve(domAnimation)
+    await features.promise
+
+    await vi.waitFor(() => {
+      expect(x.get()).toBe(200)
+      expect(wrapper.getByTestId('box').style.transform).toBe('translateX(200px)')
+    })
+  })
+
+  it('a value changed before the features load wins over initial', async () => {
+    const x = motionValue(0)
+    const features = gate()
+    const Component = defineComponent({
+      setup() {
+        return () => (
+          <LazyMotion features={() => features.promise}>
+            <m.div initial={{ x: 100 }} style={{ x }} data-testid="box" />
+          </LazyMotion>
+        )
+      },
+    })
+    const wrapper = render(Component)
+    await nextTick()
+
+    x.set(200)
+    features.resolve(domAnimation)
+    await features.promise
+
+    await vi.waitFor(() => {
+      expect(x.get()).toBe(200)
+      expect(wrapper.getByTestId('box').style.transform).toBe('translateX(200px)')
+    })
+  })
+
+  it('still starts from initial when the value has not changed', async () => {
+    const x = motionValue(0)
+    const features = gate()
+    const Component = defineComponent({
+      setup() {
+        return () => (
+          <LazyMotion features={() => features.promise}>
+            <m.div initial={{ x: 100 }} style={{ x }} data-testid="box" />
+          </LazyMotion>
+        )
+      },
+    })
+    render(Component)
+    await nextTick()
+
+    features.resolve(domAnimation)
+    await features.promise
+
+    await vi.waitFor(() => expect(x.get()).toBe(100))
   })
 })

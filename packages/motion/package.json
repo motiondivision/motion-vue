@@ -65,27 +65,27 @@
   "bundlesize": [
     {
       "path": "./dist/size-rollup-motion.js",
-      "maxSize": "51.02 kB"
+      "maxSize": "52.02 kB"
     },
     {
       "path": "./dist/size-rollup-m.js",
-      "maxSize": "5.44 kB"
+      "maxSize": "5.76 kB"
     },
     {
       "path": "./dist/size-rollup-m-dom-animation.js",
-      "maxSize": "33.76 kB"
+      "maxSize": "34.54 kB"
     },
     {
       "path": "./dist/size-rollup-m-dom-max.js",
-      "maxSize": "51.17 kB"
+      "maxSize": "52.16 kB"
     },
     {
       "path": "./dist/size-rollup-animate.js",
-      "maxSize": "28.52 kB"
+      "maxSize": "29.10 kB"
     },
     {
       "path": "./dist/size-rollup-use-animate.js",
-      "maxSize": "28.87 kB"
+      "maxSize": "29.46 kB"
     },
     {
       "path": "./dist/size-rollup-scroll.js",
@@ -105,9 +105,9 @@
     "vue": ">=3.0.0"
   },
   "dependencies": {
-    "framer-motion": "~15.0.2",
+    "framer-motion": "~15.0.3",
     "hey-listen": "^1.0.8",
-    "motion-dom": "~15.0.2",
+    "motion-dom": "~15.0.3",
     "motion-utils": "~15.0.0"
   },
   "devDependencies": {
