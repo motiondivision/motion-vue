@@ -5,11 +5,12 @@ import type { ReorderAxis } from './types'
 import type { AsTag } from '@/types'
 import type { Box, Point } from 'motion-utils'
 import { invariant } from 'hey-listen'
-import { computed, nextTick, onUpdated, ref, useAttrs, watch } from 'vue'
+import { computed, nextTick, onBeforeUpdate, onUpdated, ref, useAttrs, watch } from 'vue'
 import { moveItem } from 'motion-utils'
 import { reorderContextProvider } from './context'
 import { checkReorder, detectAxis, keyTarget } from './utils'
 import { useDomRef } from '@/utils'
+import { mountedStates } from '@/state'
 </script>
 
 <!-- @ts-ignore -->
@@ -117,6 +118,24 @@ watch(() => props.values, () => {
 function warning() {
   invariant(Boolean(props.values), 'Reorder.Group must be provided a values prop')
 }
+
+/**
+ * A Reorder.Item that is the root of a child component does not re-render
+ * when the list order changes: its props are unchanged and its slot is stable.
+ * Its own onBeforeUpdate never runs, so it never snapshots layout before Vue
+ * moves the node. Snapshot every registered item from the group, which does
+ * re-render when `values` changes. getSnapshot also schedules didUpdate, and
+ * that microtask runs after the DOM has moved.
+ */
+function snapshotRegisteredItems() {
+  elements.forEach((item) => {
+    const element = item.current
+    if (element)
+      mountedStates.get(element)?.getSnapshot(true)
+  })
+}
+
+onBeforeUpdate(snapshotRegisteredItems)
 
 onUpdated(() => {
   isReordering = false
