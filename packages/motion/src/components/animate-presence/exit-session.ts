@@ -185,6 +185,39 @@ export function createExitSession(config: ExitSessionConfig) {
     finishIfIdle(session)
   }
 
+  /**
+   * A consumer that unmounts while its exit is pending never settles it.
+   * Release the slot it holds so the element can still leave. The release
+   * waits for the commit's effects, so a consumer that replaces this one
+   * registers first and takes the slot instead.
+   */
+  function unregisterHandler(handler: PresenceHandler) {
+    const counting: ExitSession[] = []
+    sessions.forEach((session) => {
+      if (session.active && session.handlers.delete(handler))
+        counting.push(session)
+    })
+    handlers.remove(handler)
+
+    if (!counting.length)
+      return
+    frame.postRender(() => {
+      for (const session of counting) {
+        if (!session.active)
+          continue
+        for (const replacement of handlers.find(session.el)) {
+          if (session.handlers.has(replacement))
+            continue
+          session.handlers.add(replacement)
+          session.pending++
+          Promise.resolve(replacement.onExit()).then(() => settle(session))
+        }
+        session.pending--
+        finishIfIdle(session)
+      }
+    })
+  }
+
   function finishIfIdle(session: ExitSession) {
     if (session.active && session.pending === 0)
       finish(session)
@@ -274,7 +307,7 @@ export function createExitSession(config: ExitSessionConfig) {
     register: states.add,
     unregister: states.remove,
     registerHandler: handlers.add,
-    unregisterHandler: handlers.remove,
+    unregisterHandler,
     isChild: (el: Element) => children.has(el),
     enter,
     exit,
