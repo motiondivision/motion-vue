@@ -105,10 +105,10 @@
     "vue": ">=3.0.0"
   },
   "dependencies": {
-    "framer-motion": "~15.0.3",
+    "framer-motion": "~15.1.0",
     "hey-listen": "^1.0.8",
-    "motion-dom": "~15.0.3",
-    "motion-utils": "~15.0.0"
+    "motion-dom": "~15.1.0",
+    "motion-utils": "~15.0.4"
   },
   "devDependencies": {
     "@vue/runtime-dom": "3.5.30"
