@@ -42,6 +42,38 @@ describe('useTransform', () => {
   })
 
   describe('accelerate propagation', () => {
+    it('should propagate accelerate config from input to output with no input range', () => {
+      const x = motionValue(0)
+      x.accelerate = {
+        factory: () => ({ stop: () => {} }) as any,
+        times: [0, 1],
+        keyframes: [0, 1],
+        ease: (v: number) => v,
+        duration: 1,
+      }
+
+      const opacity = useTransform(x, [0, 1, 0])
+
+      expect(opacity.accelerate!.times).toEqual([0, 0, 0.5, 1, 1])
+      expect(opacity.accelerate!.keyframes).toEqual([0, 0, 1, 0, 0])
+    })
+
+    it('should propagate accelerate config to each output of an output map with no input range', () => {
+      const x = motionValue(0)
+      x.accelerate = {
+        factory: () => ({ stop: () => {} }) as any,
+        times: [0, 1],
+        keyframes: [0, 1],
+        ease: (v: number) => v,
+        duration: 1,
+      }
+
+      const { opacity } = useTransform(x, { opacity: [0, 1, 0] })
+
+      expect(opacity.accelerate!.times).toEqual([0, 0, 0.5, 1, 1])
+      expect(opacity.accelerate!.keyframes).toEqual([0, 0, 1, 0, 0])
+    })
+
     it('should propagate accelerate config from input to output for range transform', () => {
       const x = motionValue(0)
       const mockAccelerate = {
@@ -297,6 +329,69 @@ describe('useTransform', () => {
       const bgColor = result.backgroundColor.get() as string
       expect(bgColor).toBe('rgba(180, 180, 180, 1)')
       expect(result.borderRadius.get()).toBe('5px')
+    })
+  })
+
+  describe('without an input range', () => {
+    it('should spread the input range evenly across the output range', async () => {
+      const progress = motionValue(0.25)
+      const opacity = useTransform(progress, [0, 1, 0])
+
+      expect(opacity.get()).toBe(0.5)
+
+      progress.set(0.5)
+      await delay(50)
+      expect(opacity.get()).toBe(1)
+
+      progress.set(0.75)
+      await delay(50)
+      expect(opacity.get()).toBe(0.5)
+    })
+
+    it('should accept transform options in place of the input range', async () => {
+      const progress = motionValue(1.5)
+      const x = useTransform(progress, [0, 100], { clamp: false })
+
+      expect(x.get()).toBe(150)
+    })
+
+    it('should accept an ease array as the only option', async () => {
+      const progress = motionValue(0.5)
+      const x = useTransform(progress, [0, 100], { ease: [v => v * v] })
+
+      expect(x.get()).toBe(25)
+    })
+
+    it('should hold a single output value', async () => {
+      const progress = motionValue(0.5)
+      const opacity = useTransform(progress, [0.3])
+
+      expect(opacity.get()).toBe(0.3)
+    })
+
+    it('should map each output of an output map from its own input range', async () => {
+      const progress = motionValue(0.5)
+      const { opacity, scale } = useTransform(progress, {
+        opacity: [0, 1],
+        scale: [0.5, 1.5, 2],
+      })
+
+      expect(opacity.get()).toBe(0.5)
+      expect(scale.get()).toBe(1.5)
+    })
+
+    it('should accept options with an output map and no input range', async () => {
+      const progress = motionValue(2)
+      const { opacity } = useTransform(progress, { opacity: [0, 0.5] }, { clamp: false })
+
+      expect(opacity.get()).toBe(1)
+    })
+
+    it('should keep an empty output map when an input range and options are passed', () => {
+      const progress = motionValue(0.5)
+      const result = useTransform(progress, [0, 100], {}, { clamp: false })
+
+      expect(result).toEqual({})
     })
   })
 })

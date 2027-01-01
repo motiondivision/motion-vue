@@ -44,12 +44,18 @@ Motion components are built on top of Framer Motion's core, with Vue-specific ad
    - SSR-safe: skips scroll setup when `isSSR` is true
    - Delegates to Framer Motion's `scroll` function from `framer-motion/dom`
 
-6. **Layout Animations** (`packages/motion/src/features/layout/`)
+6. **Transform Values** (`packages/motion/src/value/use-transform.ts`)
+   - `useTransform` is reimplemented here rather than re-exported, because `inputRange` accepts `MaybeRef<InputRange>` for Vue reactivity, which upstream's React hook has no equivalent of
+   - `inputRange` is optional. Omitting it spreads an evenly spaced `0`-`1` range across `outputRange` with `defaultOffset`, matching upstream `useTransform` and `mapValue`
+   - When the input range is omitted, the second argument is the output range or map and the third is `TransformOptions`. A fourth argument always means the input range was passed
+   - `transform`, `mapValue`, `interpolate` and `mix` come from `motion-dom` and reach the public entry through `framer-motion/dom`, so only the hook is a local copy
+
+7. **Layout Animations** (`packages/motion/src/features/layout/`)
    - Handles shared layout animations between components
    - Manages projection nodes for FLIP animations
    - Supports layout groups for coordinated animations via `LayoutGroup` component
 
-7. **AnimatePresence** (`packages/motion/src/components/animate-presence/`)
+8. **AnimatePresence** (`packages/motion/src/components/animate-presence/`)
    - Manages exit animations for components being removed from the DOM
    - Wraps Vue's `Transition`/`TransitionGroup` components
    - Provides presence context to child motion components
@@ -57,7 +63,7 @@ Motion components are built on top of Framer Motion's core, with Vue-specific ad
    - `custom` prop is synced eagerly inside the `exit()` hook (not via a Vue watcher) because Vue's `@leave` fires synchronously during patching — a `flush: 'pre'` watcher is not guaranteed to have run when `v-if` and `custom` change in the same tick
    - `presenceContext` is passed to `visualElement` both at init (`initVisualElement`) and on updates (`updateOptions`) so exit variant functions receive the correct `custom` value
 
-8. **v-motion Directive** (`packages/motion/src/`)
+9. **v-motion Directive** (`packages/motion/src/`)
    - Full-featured directive alternative to the `<motion>` component — no wrapper element required
    - Exports: `vMotion` (domMax bundle), `createMotionDirective(bundle?)`, `createPresetDirective(defaults)`, `MotionPlugin`
    - Supports all animation, gesture, layout, and exit props identical to `<motion>`
