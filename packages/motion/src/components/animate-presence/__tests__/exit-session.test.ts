@@ -313,4 +313,63 @@ describe('createExitSession', () => {
       expect(hasPopRule(document)).toBe(false)
     })
   })
+
+  describe('pending consumers', () => {
+    function createHandler(el: Element, onExit: () => Promise<unknown> | void) {
+      return { element: () => el, onExit }
+    }
+
+    it('releases the element when a pending consumer unmounts', async () => {
+      const config = createConfig()
+      const sessions = createExitSession(config)
+      const el = document.createElement('div')
+      const done = vi.fn()
+      const handler = createHandler(el, () => new Promise<void>(() => {}))
+
+      sessions.registerHandler(handler)
+      sessions.exit(el, done)
+      expect(done).not.toHaveBeenCalled()
+
+      sessions.unregisterHandler(handler)
+      await new Promise(resolve => setTimeout(resolve, 50))
+
+      expect(done).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a replacement consumer registered in the same commit', async () => {
+      const config = createConfig()
+      const sessions = createExitSession(config)
+      const el = document.createElement('div')
+      const done = vi.fn()
+      const handler = createHandler(el, () => new Promise<void>(() => {}))
+      const replacement = createHandler(el, () => new Promise<void>(() => {}))
+
+      sessions.registerHandler(handler)
+      sessions.exit(el, done)
+
+      sessions.unregisterHandler(handler)
+      sessions.registerHandler(replacement)
+      await new Promise(resolve => setTimeout(resolve, 50))
+
+      expect(done).not.toHaveBeenCalled()
+
+      sessions.unregisterHandler(replacement)
+      await new Promise(resolve => setTimeout(resolve, 50))
+
+      expect(done).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves a consumer that unmounts outside an exit alone', async () => {
+      const config = createConfig()
+      const sessions = createExitSession(config)
+      const el = document.createElement('div')
+      const handler = createHandler(el, () => new Promise<void>(() => {}))
+
+      sessions.registerHandler(handler)
+      sessions.unregisterHandler(handler)
+      await new Promise(resolve => setTimeout(resolve, 50))
+
+      expect(config.onAllComplete).not.toHaveBeenCalled()
+    })
+  })
 })

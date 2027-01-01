@@ -1,12 +1,24 @@
-import { type MotionValue, type TransformOptions, motionValue, transform } from 'motion-dom'
+import { type MotionValue, type TransformOptions, defaultOffset, motionValue, transform } from 'motion-dom'
 import { useComputed } from './use-computed'
 import { useCombineMotionValues } from '@/value/use-combine-values'
 import { type MaybeRef, isRef, watch } from 'vue'
 
 type InputRange = number[]
+type OutputMap<O> = { [K in keyof O]: O[K][] }
 type SingleTransformer<I, O> = (input: I) => O
 type MultiTransformer<I, O> = (input: I[]) => O
 type Transformer<I, O> = SingleTransformer<I, O> | MultiTransformer<string | number, O>
+
+/**
+ * An output map is an object of output ranges. Transform options can
+ * also hold an array (`ease`), but only ever an array of functions.
+ */
+function isOutputMap(v: any) {
+  return v
+    && Object.values(v).some(
+      r => Array.isArray(r) && r.length && typeof r[0] !== 'function',
+    )
+}
 
 /**
  * Create a `MotionValue` that transforms the output of another `MotionValue` by mapping it from one range of values into another.
@@ -63,6 +75,30 @@ export function useTransform<I, O>(
   options?: TransformOptions<O>
 ): MotionValue<O>
 
+/**
+ * Map a `MotionValue` with an input range of `0` to `1` into an output range.
+ *
+ * With no input range, the input range is evenly spaced from `0` to `1`, with
+ * one entry for each value in `outputRange`.
+ *
+ * ```vue
+ * <script setup>
+ * import { Motion, useScroll, useTransform } from 'motion-v'
+ *
+ * const { scrollYProgress } = useScroll()
+ * // Same as useTransform(scrollYProgress, [0, 0.5, 1], [0, 1, 0])
+ * const opacity = useTransform(scrollYProgress, [0, 1, 0])
+ * </script>
+ * ```
+ *
+ * @public
+ */
+export function useTransform<O>(
+  value: MotionValue<number>,
+  outputRange: O[],
+  options?: TransformOptions<O>
+): MotionValue<O>
+
 export function useTransform<I, O>(transformer: () => O): MotionValue<O>
 
 export function useTransform<I, O>(
@@ -115,7 +151,33 @@ export function useTransform<I, O>(
 export function useTransform<O>(
   value: MotionValue<number>,
   inputRange: InputRange | MaybeRef<InputRange>,
-  outputRange: { [K in keyof O]: O[K][] },
+  outputRange: OutputMap<O>,
+  options?: TransformOptions<O[keyof O]>
+): { [K in keyof O]: MotionValue<O[K]> }
+
+/**
+ * Map a `MotionValue` with an input range of `0` to `1` into an output range.
+ *
+ * With no input range, each output range is mapped from an evenly spaced
+ * input range from `0` to `1`, with one entry for each of its values.
+ *
+ * ```vue
+ * <script setup>
+ * import { Motion, useScroll, useTransform } from 'motion-v'
+ *
+ * const { scrollYProgress } = useScroll()
+ * const { opacity, scale } = useTransform(scrollYProgress, {
+ *   opacity: [0, 1],
+ *   scale: [0.5, 1, 0.5],
+ * })
+ * </script>
+ * ```
+ *
+ * @public
+ */
+export function useTransform<O>(
+  value: MotionValue<number>,
+  outputRange: OutputMap<O>,
   options?: TransformOptions<O[keyof O]>
 ): { [K in keyof O]: MotionValue<O[K]> }
 
@@ -126,50 +188,65 @@ export function useTransform<I, O>(
   | MotionValue<number>[]
   | MotionValue<string | number>[]
   | (() => O),
-  inputRangeOrTransformer?: MaybeRef<InputRange> | Transformer<I, O>,
-  outputRange?: O[] | { [K in keyof O]: O[K][] },
+  inputRangeOrTransformer?: MaybeRef<InputRange> | O[] | OutputMap<O> | Transformer<I, O>,
+  outputRangeOrMap?: O[] | OutputMap<O> | TransformOptions<O>,
   options?: TransformOptions<O>,
 ): MotionValue<O> | { [K in keyof O]: MotionValue<O[K]> } {
   if (typeof input === 'function') {
     return useComputed(input)
   }
 
-  // Check if outputRange is an object (multi-output mode)
-  if (outputRange && !Array.isArray(outputRange) && typeof outputRange === 'object') {
-    const result = {} as { [K in keyof O]: MotionValue<O[K]> }
+  const isTransformer = typeof inputRangeOrTransformer === 'function'
+  let inputRange: InputRange | MaybeRef<InputRange> | undefined
 
-    for (const key in outputRange) {
-      if (Object.prototype.hasOwnProperty.call(outputRange, key)) {
-        const keyOutputRange = outputRange[key]
-        result[key] = useTransform(
-          input as MotionValue<number>,
-          inputRangeOrTransformer as MaybeRef<InputRange>,
-          keyOutputRange as any,
-          options as any,
-        ) as MotionValue<O[typeof key]>
-      }
+  if (!isTransformer) {
+    /**
+     * With no input range, the second argument is the output range or map
+     * and the third is the options. A fourth argument means the input
+     * range was passed.
+     */
+    if (
+      !options
+      && !Array.isArray(outputRangeOrMap)
+      && !isOutputMap(outputRangeOrMap)
+    ) {
+      options = outputRangeOrMap as TransformOptions<O>
+      outputRangeOrMap = inputRangeOrTransformer as O[] | OutputMap<O>
+      inputRangeOrTransformer = undefined
     }
 
-    return result
+    if (!Array.isArray(outputRangeOrMap)) {
+      return useMapTransform(
+        input as MotionValue<number>,
+        inputRangeOrTransformer as InputRange | MaybeRef<InputRange> | undefined,
+        outputRangeOrMap as OutputMap<O>,
+        options,
+      )
+    }
+
+    inputRange = (inputRangeOrTransformer as InputRange | MaybeRef<InputRange>)
+    || defaultOffset(outputRangeOrMap)
   }
+
+  const outputRange = outputRangeOrMap as O[]
 
   // Handle reactive inputRange by creating a bridge MotionValue
   let inputValues: MotionValue<any>[]
   let transformer: Transformer<I, O>
 
-  if (typeof inputRangeOrTransformer === 'function') {
+  if (isTransformer) {
     // Direct transformer function
-    transformer = inputRangeOrTransformer
+    transformer = inputRangeOrTransformer as Transformer<I, O>
     inputValues = Array.isArray(input) ? input : [input]
   }
-  else if (isRef(inputRangeOrTransformer)) {
+  else if (isRef(inputRange)) {
     // Reactive inputRange - create a bridge MotionValue to trigger updates
     const bridgeMV = motionValue(0)
-    let currentTransformer = transform(inputRangeOrTransformer.value, outputRange as any[], options)
+    let currentTransformer = transform(inputRange.value, outputRange, options)
 
     // Watch the ref and update transformer + trigger re-calculation
-    watch(inputRangeOrTransformer, (newRange) => {
-      currentTransformer = transform(newRange, outputRange as any[], options)
+    watch(inputRange, (newRange) => {
+      currentTransformer = transform(newRange, outputRange, options)
       // Trigger update by changing bridge value
       bridgeMV.set(bridgeMV.get() + 1)
     }, { flush: 'sync' })
@@ -184,7 +261,7 @@ export function useTransform<I, O>(
   }
   else {
     // Static inputRange
-    transformer = transform(inputRangeOrTransformer, outputRange as any[], options) as any
+    transformer = transform(inputRange!, outputRange, options) as any
     inputValues = Array.isArray(input) ? input : [input]
   }
 
@@ -204,15 +281,14 @@ export function useTransform<I, O>(
     if (
       inputAccelerate
       && !inputAccelerate.isTransformed
-      && typeof inputRangeOrTransformer !== 'function'
-      && Array.isArray(outputRange)
+      && inputRange
       && options?.clamp !== false
       // WAAPI can't call a mixer
       && !options?.mixer
     ) {
-      const resolvedInputRange = isRef(inputRangeOrTransformer)
-        ? inputRangeOrTransformer.value
-        : inputRangeOrTransformer
+      const resolvedInputRange = isRef(inputRange)
+        ? inputRange.value
+        : inputRange
 
       const ease = options?.ease
 
@@ -233,6 +309,29 @@ export function useTransform<I, O>(
           ? { ease: Array.isArray(ease) ? [ease[0], ...ease] : ease }
           : {}),
       }
+    }
+  }
+
+  return result
+}
+
+function useMapTransform<O>(
+  inputValue: MotionValue<number>,
+  inputRange: InputRange | MaybeRef<InputRange> | undefined,
+  outputMap: OutputMap<O>,
+  options?: TransformOptions<O[keyof O]>,
+): { [K in keyof O]: MotionValue<O[K]> } {
+  const result = {} as { [K in keyof O]: MotionValue<O[K]> }
+
+  for (const key in outputMap) {
+    if (Object.prototype.hasOwnProperty.call(outputMap, key)) {
+      const keyOutputRange = outputMap[key]
+      result[key] = useTransform(
+        inputValue,
+        inputRange as InputRange,
+        keyOutputRange,
+        options as any,
+      ) as MotionValue<O[typeof key]>
     }
   }
 
